@@ -1,19 +1,19 @@
 version: '3.7'
 services:
   tests:
-    image: buildkite/plugin-tester:v4.1.1
+    image: buildkite/plugin-tester:v4.1.1@sha256:581f73aca88169912e23809f323437cced3cf22c28794bd7f96fbdf1c2caa5ab
     platform: linux/amd64
     volumes:
       - .:/plugin
 
   lint:
-    image: buildkite/plugin-linter
+    image: buildkite/plugin-linter@sha256:4b3366818358097c32339026da68a1b85ef6d514ca0b7244d77633d6340d01e2
     command: ['--id', 'elastic/vault-docker-login']
     volumes:
       - ".:/plugin"
 
   shellcheck:
-    image: koalaman/shellcheck:latest
+    image: koalaman/shellcheck:latest@sha256:7b6d3068c0064eb294fc25f7ed390b6d8908b310a24a2c92ae1c9baa3757c49b
     command: -x hooks/pre-command hooks/pre-exit
     working_dir: /plugin
     volumes:
