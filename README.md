@@ -25,3 +25,8 @@ steps:
           retries: 3
           retry_delay: 5
 ```
+
+## End-to-end test
+
+The Buildkite pipeline runs the current plugin commit against the CI systems
+registry credentials in Vault. The agent needs Vault access and the Docker CLI.
