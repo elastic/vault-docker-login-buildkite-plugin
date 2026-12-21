@@ -22,6 +22,15 @@ steps:
       provider: "gcp"
       image: family/core-ubuntu-2204
 
+  - label: ":docker: E2E login"
+    command: "docker --version"
+    agents:
+      provider: "gcp"
+      image: family/core-ubuntu-2204
+    plugins:
+      - elastic/vault-docker-login#${BUILDKITE_COMMIT}:
+          secret_path: "kv/ci-shared/ci-systems/docker/docker.elastic.co"
+
   - label: Validate catalog-info
     command: "/agent/check-catalog-info.sh"
     agents:
