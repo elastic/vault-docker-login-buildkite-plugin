@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+client="$(basename "$0")"
+if [[ "$client" == vault ]]; then
+  [[ "${TEST_VAULT_UNAVAILABLE:-false}" != true ]] || exit 1
+  [[ "$1" != -v ]] || exit 0
+  printf '%s\n' "$*" >>"$TEST_VAULT_LOG"
+  if [[ "$1" == kv ]]; then
+    shift 2
+  else
+    shift
+  fi
+  field="${1#-field=}"
+  if [[ "${TEST_MISSING_FIELD:-}" == "$field" ]]; then
+    echo "No value found for $field" >&2
+    exit 1
+  fi
+  case "$field" in
+  username) echo username ;;
+  password) echo password ;;
+  hostname) echo "${TEST_REGISTRY_HOSTNAME:-registry.example.com}" ;;
+  *) exit 1 ;;
+  esac
+  exit 0
+fi
+
+if [[ "$1" == version || "$1" == --version ]]; then
+  [[ "${TEST_UNAVAILABLE_CLIENT:-}" != "$client" ]]
+  exit
+fi
+if [[ "$1" == login && "$2" == --help ]]; then
+  [[ "${TEST_NO_COMPAT_CLIENT:-}" != "$client" ]] || exit 0
+  echo "login --compat-auth-file"
+  exit 0
+fi
+printf '%s %s\n' "$client" "$*" >>"$TEST_CLIENT_LOG"
+if [[ "$client" == crane ]]; then
+  [[ "$1" == auth ]] && shift
+fi
+case "$client" in
+buildah | podman | skopeo)
+  [[ "$1" == login && "$2" == --compat-auth-file && "$3" == "$DOCKER_CONFIG/config.json" ]]
+  shift 3
+  set -- login "$@"
+  ;;
+esac
+[[ "$1" == login && "$2" == --username && "$3" == username && "$4" == --password-stdin ]]
+IFS= read -r password
+[[ "$password" == password ]]
+authfile="$DOCKER_CONFIG/config.json"
+[[ "$REGISTRY_AUTH_FILE" == "$authfile" ]]
+if [[ ! -s "$TEST_ROOT/checked-initial-config" ]]; then
+  grep -q '"vault-docker-login.invalid":{}' "$authfile"
+  echo checked >"$TEST_ROOT/checked-initial-config"
+fi
+jq --arg hostname "$5" '.auths[$hostname] = {"auth":"dXNlcm5hbWU6cGFzc3dvcmQ="}' "$authfile" >"$authfile.tmp"
+mv "$authfile.tmp" "$authfile"
+[[ "${TEST_FAIL_CLIENT:-}" != "$client" ]] || exit 1
+if [[ ("${TEST_RETRY_CLIENT:-}" == "$client" || "${TEST_RETRY_CLIENT:-}" == all) &&
+  ! -f "$TEST_ROOT/retried-$client" ]]; then
+  touch "$TEST_ROOT/retried-$client"
+  exit 1
+fi

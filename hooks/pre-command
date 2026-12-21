@@ -3,18 +3,11 @@
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 . "${DIR}/../lib/setup.bash"
-
-# shellcheck disable=SC2086
-REGISTRY_USERNAME=$(vault $VAULT_METHOD -field=username "$BUILDKITE_PLUGIN_VAULT_DOCKER_LOGIN_SECRET_PATH")
-# shellcheck disable=SC2086
-REGISTRY_PASSWORD=$(vault $VAULT_METHOD -field=password "$BUILDKITE_PLUGIN_VAULT_DOCKER_LOGIN_SECRET_PATH")
-# shellcheck disable=SC2086
-REGISTRY_HOSTNAME=$(vault $VAULT_METHOD -field=hostname "$BUILDKITE_PLUGIN_VAULT_DOCKER_LOGIN_SECRET_PATH")
+# shellcheck disable=SC1091
+. "${DIR}/../lib/clients.bash"
 
 RETRIES="${BUILDKITE_PLUGIN_VAULT_DOCKER_LOGIN_RETRIES:-3}"
 RETRY_DELAY="${BUILDKITE_PLUGIN_VAULT_DOCKER_LOGIN_RETRY_DELAY:-5}"
-
-echo "~~~ Log in to $REGISTRY_HOSTNAME container registry"
 
 retry_login() {
   local func="$1"
@@ -35,10 +28,33 @@ retry_login() {
     attempt=$((attempt + 1))
   done
   echo "Login failed after $max_attempts attempt(s)"
-  exit 1
+  return 1
 }
 
-if docker --version >/dev/null 2>&1; then
+EXPLICIT_CLIENTS=false
+if explicit_clients_configured; then
+  EXPLICIT_CLIENTS=true
+  validate_clients || exit 1
+fi
+
+# shellcheck disable=SC2086
+REGISTRY_USERNAME=$(vault $VAULT_METHOD -field=username "$BUILDKITE_PLUGIN_VAULT_DOCKER_LOGIN_SECRET_PATH") || exit 1
+# shellcheck disable=SC2086
+REGISTRY_PASSWORD=$(vault $VAULT_METHOD -field=password "$BUILDKITE_PLUGIN_VAULT_DOCKER_LOGIN_SECRET_PATH") || exit 1
+# shellcheck disable=SC2086
+REGISTRY_HOSTNAME=$(vault $VAULT_METHOD -field=hostname "$BUILDKITE_PLUGIN_VAULT_DOCKER_LOGIN_SECRET_PATH") || exit 1
+
+if [[ -z "$REGISTRY_USERNAME" || -z "$REGISTRY_PASSWORD" || -z "$REGISTRY_HOSTNAME" ]]; then
+  echo "Vault secret must contain non-empty username, password and hostname fields" >&2
+  exit 1
+fi
+
+echo "~~~ Log in to $REGISTRY_HOSTNAME container registry"
+
+if [[ "$EXPLICIT_CLIENTS" == true ]]; then
+  login_requested_clients || exit 1
+
+elif docker --version >/dev/null 2>&1; then
   echo "Logging in to $REGISTRY_HOSTNAME as $REGISTRY_USERNAME with docker cli"
   # For dockerhub we must unset the hostname argument during login
   # for credentials to be stored correctly in .docker/config.json
@@ -52,7 +68,7 @@ if docker --version >/dev/null 2>&1; then
       --password-stdin \
       "$REGISTRY_HOSTNAME" <<<"$REGISTRY_PASSWORD"
   }
-  retry_login _do_login
+  retry_login _do_login || exit 1
 
 elif buildah --version >/dev/null 2>&1; then
   echo "Logging in to $REGISTRY_HOSTNAME as $REGISTRY_USERNAME with buildah cli"
@@ -62,7 +78,7 @@ elif buildah --version >/dev/null 2>&1; then
       --password-stdin \
       "$REGISTRY_HOSTNAME" <<<"$REGISTRY_PASSWORD"
   }
-  retry_login _do_login
+  retry_login _do_login || exit 1
 
 elif crane version >/dev/null 2>&1; then
   echo "Logging in to $REGISTRY_HOSTNAME as $REGISTRY_USERNAME with crane cli"
@@ -72,7 +88,7 @@ elif crane version >/dev/null 2>&1; then
       --password-stdin \
       "$REGISTRY_HOSTNAME" <<<"$REGISTRY_PASSWORD"
   }
-  retry_login _do_login
+  retry_login _do_login || exit 1
 
 elif cosign version >/dev/null 2>&1; then
   echo "Logging in to $REGISTRY_HOSTNAME as $REGISTRY_USERNAME with cosign cli"
@@ -82,7 +98,7 @@ elif cosign version >/dev/null 2>&1; then
       --password-stdin \
       "$REGISTRY_HOSTNAME" <<<"$REGISTRY_PASSWORD"
   }
-  retry_login _do_login
+  retry_login _do_login || exit 1
 
 elif podman version >/dev/null 2>&1; then
   echo "Logging in to $REGISTRY_HOSTNAME as $REGISTRY_USERNAME with podman cli"
@@ -92,7 +108,7 @@ elif podman version >/dev/null 2>&1; then
       --password-stdin \
       "$REGISTRY_HOSTNAME" <<<"$REGISTRY_PASSWORD"
   }
-  retry_login _do_login
+  retry_login _do_login || exit 1
 
 elif skopeo version >/dev/null 2>&1 || skopeo --version >/dev/null 2>&1; then
   echo "Logging in to $REGISTRY_HOSTNAME as $REGISTRY_USERNAME with skopeo cli"
@@ -102,7 +118,7 @@ elif skopeo version >/dev/null 2>&1 || skopeo --version >/dev/null 2>&1; then
       --password-stdin \
       "$REGISTRY_HOSTNAME" <<<"$REGISTRY_PASSWORD"
   }
-  retry_login _do_login
+  retry_login _do_login || exit 1
 
 else
   echo "No cli is available to auth. Save creds to $HOME/.docker/config.json"
