@@ -1,5 +1,7 @@
 # Vault Docker Login Buildkite Plugin
 
+[![usages](https://img.shields.io/badge/usages-white?logo=buildkite&logoColor=blue)](https://github.com/search?q=elastic%2Fvault-docker-login+%28path%3A.buildkite%29&type=code)
+
 Log into docker/buildah with credentials stored in vault.
 
 ## Properties
