@@ -1,5 +1,5 @@
 name: Vault Docker Login Buildkite Plugin
-description: Logs into docker with credentials stored in vault
+description: Logs container registry clients in with credentials stored in Vault
 author: https://github.com/alpar-t
 requirements:
   - bash
@@ -8,6 +8,13 @@ configuration:
   properties:
     secret_path:
       type: string
+    clients:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        type: string
+        enum: [docker, buildah, crane, cosign, podman, skopeo]
     disable_logout:
       type: boolean
     retries:
