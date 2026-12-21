@@ -252,15 +252,44 @@ teardown() {
   assert_output --partial 'Skipping container registry logout'
 }
 
-@test "Cleanup does not remove other files added to the private config directory" {
+@test "Cleanup preserves extra Docker state without failing or skipping environment restoration" {
   run bash -c '
     source hooks/pre-command
-    touch "$DOCKER_CONFIG/keep"
-    hooks/pre-exit
+    directory="$BUILDKITE_VAULT_DOCKER_LOGIN_CREDENTIALS_DIR"
+    mkdir -p "$DOCKER_CONFIG/buildx"
+    echo keep >"$DOCKER_CONFIG/buildx/state"
+    echo keep >"$directory/keep"
+    source hooks/pre-exit
+    test "$(cat "$directory/docker/buildx/state")" = keep
+    test "$(cat "$directory/keep")" = keep
+    test ! -e "$directory/docker/config.json"
+    test ! -e "$directory/.vault-docker-login"
+    test "$DOCKER_CONFIG" = "$TEST_ROOT/existing-docker"
+    test "$REGISTRY_AUTH_FILE" = "$TEST_ROOT/existing-auth.json"
+    test "${BUILDKITE_VAULT_DOCKER_LOGIN_CREDENTIALS_DIR+x}" != x
+    source hooks/pre-exit
   '
-  assert_failure
-  [ -n "$(find "$TMPDIR" -name keep -print)" ]
-  [ -z "$(find "$TMPDIR" -name config.json -print)" ]
+  assert_success
+  assert_output --partial 'WARNING: Credentials removed; could not remove temporary config directory'
+  grep -q '"auth":"keep"' "$DOCKER_CONFIG/config.json"
+  grep -q '"auth":"keep"' "$REGISTRY_AUTH_FILE"
+}
+
+@test "Cleanup warns about files at the temporary root and restores unset auth variables" {
+  unset DOCKER_CONFIG REGISTRY_AUTH_FILE
+  run bash -c '
+    source hooks/pre-command
+    directory="$BUILDKITE_VAULT_DOCKER_LOGIN_CREDENTIALS_DIR"
+    touch "$directory/keep"
+    source hooks/pre-exit
+    test -f "$directory/keep"
+    test ! -e "$directory/docker"
+    test "${DOCKER_CONFIG+x}" != x
+    test "${REGISTRY_AUTH_FILE+x}" != x
+    test "${BUILDKITE_VAULT_DOCKER_LOGIN_CREDENTIALS_DIR+x}" != x
+  '
+  assert_success
+  assert_output --partial 'WARNING: Credentials removed; could not remove temporary directory'
 }
 
 @test "Cleanup restores originally unset auth environment variables" {

@@ -74,11 +74,14 @@ cleanup_client_credentials() {
       return 1
     fi
     rm -f -- "$directory/docker/config.json" || return 1
-    if [[ -d "$directory/docker" ]]; then
-      rmdir -- "$directory/docker" || return 1
-    fi
     rm -f -- "$directory/.vault-docker-login" || return 1
-    rmdir -- "$directory" || return 1
+    # Commands may add state under DOCKER_CONFIG. Preserve it without failing
+    # the job or preventing restoration of the original auth environment.
+    if [[ -d "$directory/docker" ]] && ! rmdir -- "$directory/docker"; then
+      echo "WARNING: Credentials removed; could not remove temporary config directory (additional files may remain): $directory" >&2
+    elif ! rmdir -- "$directory"; then
+      echo "WARNING: Credentials removed; could not remove temporary directory (additional files may remain): $directory" >&2
+    fi
   fi
   if [[ "${DOCKER_CONFIG:-}" == "$directory/docker" ]]; then
     if [[ "${BUILDKITE_VAULT_DOCKER_LOGIN_PREVIOUS_DOCKER_CONFIG_SET:-}" == x ]]; then
