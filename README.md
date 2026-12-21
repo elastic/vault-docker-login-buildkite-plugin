@@ -32,11 +32,13 @@ steps:
 Set `clients` when a step needs more than one tool, for example to build and sign
 an image:
 
+`clients` is not in v0.8.1. Replace the version below with a release that includes it.
+
 ```yml
 steps:
   - command: .buildkite/steps/container/push-manifest.sh
     plugins:
-      - elastic/vault-docker-login#<version-containing-clients>:
+      - elastic/vault-docker-login#v0.8.1:
           secret_path: 'kv/ci/container-registry'
           clients: [buildah, cosign]
 ```

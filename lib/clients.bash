@@ -30,11 +30,11 @@ validate_clients() {
       return 1
     fi
     case "$client" in
-    docker | buildah | crane | cosign | podman | skopeo) ;;
-    *)
-      echo "Unsupported registry client: '$client' (expected docker, buildah, crane, cosign, podman or skopeo)" >&2
-      return 1
-      ;;
+      docker | buildah | crane | cosign | podman | skopeo) ;;
+      *)
+        echo "Unsupported registry client: '$client' (expected docker, buildah, crane, cosign, podman or skopeo)" >&2
+        return 1
+        ;;
     esac
     if [[ " ${CLIENTS[*]:-} " == *" $client "* ]]; then
       echo "Duplicate registry client: $client" >&2
@@ -45,12 +45,12 @@ validate_clients() {
       return 1
     fi
     case "$client" in
-    buildah | podman | skopeo)
-      if ! help="$("$client" login --help 2>&1)" || [[ "$help" != *--compat-auth-file* ]]; then
-        echo "Requested registry client must support login --compat-auth-file: $client" >&2
-        return 1
-      fi
-      ;;
+      buildah | podman | skopeo)
+        if ! help="$("$client" login --help 2>&1)" || [[ "$help" != *--compat-auth-file* ]]; then
+          echo "Requested registry client must support login --compat-auth-file: $client" >&2
+          return 1
+        fi
+        ;;
     esac
     CLIENTS+=("$client")
   done
@@ -58,9 +58,9 @@ validate_clients() {
 
 client_available() {
   case "$1" in
-  docker | buildah) "$1" --version >/dev/null 2>&1 ;;
-  skopeo) skopeo version >/dev/null 2>&1 || skopeo --version >/dev/null 2>&1 ;;
-  *) "$1" version >/dev/null 2>&1 ;;
+    docker | buildah) "$1" --version >/dev/null 2>&1 ;;
+    skopeo) skopeo version >/dev/null 2>&1 || skopeo --version >/dev/null 2>&1 ;;
+    *) "$1" version >/dev/null 2>&1 ;;
   esac
 }
 
@@ -113,9 +113,9 @@ login_requested_client() {
     command=(crane auth login)
   fi
   case "$client" in
-  buildah | podman | skopeo)
-    command+=(--compat-auth-file "$DOCKER_CONFIG/config.json")
-    ;;
+    buildah | podman | skopeo)
+      command+=(--compat-auth-file "$DOCKER_CONFIG/config.json")
+      ;;
   esac
   "${command[@]}" --username "$REGISTRY_USERNAME" --password-stdin "$hostname" <<<"$REGISTRY_PASSWORD"
 }
